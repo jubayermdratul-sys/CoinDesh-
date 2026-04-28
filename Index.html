@@ -1,0 +1,396 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="web-title">ডিজিটাল সমিতি খাতা | প্রো v20</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;600;700&display=swap');
+        body { font-family: 'Hind Siliguri', sans-serif; background: #020617; color: white; min-height: 100vh; }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .input-dark { background: #0f172a; border: 1px solid #1e293b; color: white; padding: 10px 15px; border-radius: 12px; width: 100%; outline: none; transition: 0.3s; }
+        .input-dark:focus { border-color: #3b82f6; }
+        .hidden { display: none !important; }
+        
+        /* Receipt Styling */
+        #receipt-temp { width: 400px; padding: 30px; background: white; color: black; border: 2px solid #3b82f6; border-radius: 20px; }
+    </style>
+</head>
+<body class="p-2 md:p-6">
+
+<div class="fixed -top-[2000px] left-0">
+    <div id="receipt-temp" class="text-center font-sans">
+        <h1 id="r-somiti" class="text-2xl font-bold text-blue-600 mb-1">সমিতির নাম</h1>
+        <p class="text-[10px] text-gray-500 uppercase tracking-widest mb-4">ডিজিটাল মানি রিসিট</p>
+        <div class="border-y border-dashed border-gray-300 py-4 my-4 text-left space-y-2">
+            <div class="flex justify-between"><span>রিসিট নং:</span> <b id="r-id">#001</b></div>
+            <div class="flex justify-between"><span>সদস্যের নাম:</span> <b id="r-name">জুবায়ের</b></div>
+            <div class="flex justify-between"><span>সদস্য আইডি:</span> <b id="r-mid">M-123</b></div>
+            <div class="flex justify-between"><span>জমার ধরণ:</span> <b id="r-type">কিস্তি</b></div>
+            <div class="flex justify-between"><span>মাস/বিবরণ:</span> <b id="r-note">-</b></div>
+            <div class="flex justify-between text-lg text-blue-700 pt-2 border-t border-gray-100">
+                <span>পরিমাণ:</span> <b>৳<span id="r-amt">০</span></b>
+            </div>
+            <div class="flex justify-between text-[10px] text-gray-400 mt-4">
+                <span>তারিখ: <span id="r-date">-</span></span>
+                <span>পরিচালক: <span id="r-admin">-</span></span>
+            </div>
+        </div>
+        <p class="text-[9px] text-gray-400 italic">ধন্যবাদ, আপনার কিস্তি সময়মতো জমা দিন।</p>
+    </div>
+</div>
+
+<div id="login-screen" class="fixed inset-0 z-[150] flex items-center justify-center bg-[#020617]">
+    <div class="glass p-8 rounded-[2.5rem] w-full max-w-xs text-center border border-blue-500/20">
+        <h2 class="text-xl font-bold mb-6 text-blue-400">নিরাপদ লগইন</h2>
+        <input id="pass" type="password" placeholder="পিন কোড" class="input-dark text-center mb-4">
+        <button onclick="login()" class="w-full bg-blue-600 py-3 rounded-xl font-bold">প্রবেশ করুন</button>
+    </div>
+</div>
+
+<div id="main-app" class="hidden max-w-6xl mx-auto">
+    <div class="glass p-6 rounded-[2.5rem] mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <h1 id="display-name" class="text-2xl font-black text-blue-400 italic">লোড হচ্ছে...</h1>
+            <p class="text-gray-500 text-[10px] uppercase tracking-widest mt-1">পরিচালক: <span id="display-admin"></span></p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="showModal('settings-modal')" class="bg-white/5 text-gray-400 p-3 rounded-xl hover:bg-white/10 transition"><i class="fas fa-cog"></i></button>
+            <select id="global-year" onchange="render()" class="bg-blue-600/20 text-blue-400 border border-blue-500/30 px-4 py-2 rounded-xl font-bold outline-none cursor-pointer">
+                <option value="২০২৪">২০২৪</option>
+                <option value="২০২৫" selected>২০২৫</option>
+                <option value="২০২৬">২০২৬</option>
+                <option value="২০২৭">২০২৭</option>
+            </select>
+            <button onclick="exportYearlyExcel()" class="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-green-600/20"><i class="fas fa-file-excel mr-1"></i> এক্সপোর্ট</button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 text-center">
+        <div class="glass p-5 rounded-3xl border-b-4 border-green-500"><p class="text-[10px] text-gray-500 uppercase font-bold">মোট জমা</p><p id="stat-inc" class="text-xl font-black text-green-400">৳ ০</p></div>
+        <div class="glass p-5 rounded-3xl border-b-4 border-red-500"><p class="text-[10px] text-gray-500 uppercase font-bold">মোট ব্যয়</p><p id="stat-exp" class="text-xl font-black text-red-400">৳ ০</p></div>
+        <div class="glass p-5 rounded-3xl border-b-4 border-blue-500"><p class="text-[10px] text-gray-500 uppercase font-bold">নিট ক্যাশ</p><p id="stat-net" class="text-xl font-black text-blue-400">৳ ০</p></div>
+        <div class="glass p-5 rounded-3xl border-b-4 border-yellow-500"><p class="text-[10px] text-gray-500 uppercase font-bold">মোট বকেয়া</p><p id="stat-due" class="text-xl font-black text-yellow-500">৳ ০</p></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-1 space-y-4">
+            <input id="search-input" type="text" oninput="render()" placeholder="নাম বা আইডি দিয়ে খুঁজুন..." class="input-dark">
+            <button onclick="showModal('member-modal')" class="w-full bg-blue-600 py-3 rounded-2xl font-bold text-sm shadow-lg">+ নতুন সদস্য</button>
+            <button onclick="showModal('income-modal')" class="w-full bg-green-600/10 text-green-500 border border-green-500/20 py-3 rounded-2xl font-bold text-sm">+ আয়/ব্যয় এন্ট্রি</button>
+            <div id="member-list" class="space-y-2 max-h-[400px] overflow-y-auto pr-2"></div>
+        </div>
+        <div class="lg:col-span-2">
+            <div id="profile-area" class="glass p-6 md:p-10 rounded-[3rem] min-h-[500px]">
+                <div class="flex flex-col items-center justify-center h-full text-gray-700 opacity-20">
+                    <i class="fas fa-search-dollar text-9xl mb-4"></i>
+                    <p>সদস্য সিলেক্ট করুন</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="payment-modal" class="fixed inset-0 bg-black/95 hidden items-center justify-center p-4 z-[200]">
+    <div class="glass p-8 rounded-[2.5rem] w-full max-w-sm">
+        <h3 class="text-xl font-bold mb-6 text-blue-400" id="pay-title">টাকা জমা নিন</h3>
+        <input type="hidden" id="pay-mid">
+        <input type="hidden" id="pay-type"> 
+        <div class="space-y-4">
+            <div id="month-select-area">
+                <label class="text-[10px] text-gray-500 uppercase ml-1">মাসের নাম</label>
+                <select id="pay-month" class="input-dark mt-1 cursor-pointer">
+                    <option value="জানুয়ারি">জানুয়ারি</option><option value="ফেব্রুয়ারি">ফেব্রুয়ারি</option><option value="মার্চ">মার্চ</option><option value="এপ্রিল">এপ্রিল</option><option value="মে">মে</option><option value="জুন">জুন</option><option value="জুলাই">জুলাই</option><option value="আগস্ট">আগস্ট</option><option value="সেপ্টেম্বর">সেপ্টেম্বর</option><option value="অক্টোবর">অক্টোবর</option><option value="নভেম্বর">নভেম্বর</option><option value="ডিসেম্বর">ডিসেম্বর</option>
+                </select>
+            </div>
+            <div id="one-time-reason" class="hidden">
+                <label class="text-[10px] text-gray-500 uppercase ml-1">চাঁদার কারণ</label>
+                <input id="pay-reason" type="text" class="input-dark mt-1" placeholder="উদা: বনভোজন / অনুদান">
+            </div>
+            <div>
+                <label class="text-[10px] text-gray-500 uppercase ml-1">পরিমাণ (৳)</label>
+                <input id="pay-amt" type="number" class="input-dark mt-1 text-xl font-bold text-green-400" value="2000">
+            </div>
+            <button onclick="confirmPayment()" class="w-full bg-blue-600 py-4 rounded-2xl font-bold text-lg shadow-lg">কনফার্ম জমা</button>
+            <button onclick="closeModal('payment-modal')" class="w-full text-xs text-gray-500">বাতিল</button>
+        </div>
+    </div>
+</div>
+
+<div id="settings-modal" class="fixed inset-0 bg-black/95 hidden items-center justify-center p-4 z-[200]">
+    <div class="glass p-8 rounded-[2.5rem] w-full max-w-sm">
+        <h3 class="text-xl font-bold mb-6 text-blue-400">সমিতি সেটিংস</h3>
+        <input id="input-somiti-name" class="input-dark mb-3" placeholder="সমিতির নাম">
+        <input id="input-admin-name" class="input-dark mb-6" placeholder="পরিচালকের নাম">
+        <button onclick="saveSettings()" class="w-full bg-blue-600 py-4 rounded-2xl font-bold">আপডেট করুন</button>
+        <button onclick="closeModal('settings-modal')" class="w-full text-xs text-gray-500 mt-2">বন্ধ</button>
+    </div>
+</div>
+
+<div id="member-modal" class="fixed inset-0 bg-black/90 hidden items-center justify-center p-4 z-[200]">
+    <div class="glass p-8 rounded-[2.5rem] w-full max-w-md">
+        <h3 class="text-xl font-bold mb-6 text-blue-400">সদস্য ফরম</h3>
+        <input id="m-name" placeholder="নাম" class="input-dark mb-3">
+        <input id="m-home" placeholder="ঠিকানা" class="input-dark mb-3">
+        <input id="m-target" type="number" placeholder="মাসিক টার্গেট" class="input-dark mb-6" value="2000">
+        <button onclick="saveMember()" class="w-full bg-blue-600 py-4 rounded-2xl font-bold">সেভ</button>
+        <button onclick="closeModal('member-modal')" class="w-full text-xs text-gray-500 mt-2">বাতিল</button>
+    </div>
+</div>
+
+<div id="income-modal" class="fixed inset-0 bg-black/90 hidden items-center justify-center p-4 z-[200]">
+    <div class="glass p-8 rounded-[2.5rem] w-full max-w-sm">
+        <h3 class="text-xl font-bold mb-6 text-green-400">সমিতি আয়/ব্যয়</h3>
+        <select id="e-type" class="input-dark mb-3"><option value="আয়">সরাসরি আয়</option><option value="ব্যয়">সরাসরি ব্যয়</option></select>
+        <input id="e-source" placeholder="বিবরণ" class="input-dark mb-3">
+        <input id="e-amt" type="number" placeholder="পরিমাণ" class="input-dark mb-6">
+        <button onclick="addExtraTransaction()" class="w-full bg-green-600 py-4 rounded-2xl font-bold">সেভ</button>
+        <button onclick="closeModal('income-modal')" class="w-full text-xs text-gray-500 mt-4">বন্ধ</button>
+    </div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem("jubayer_v19")) || {
+        name: "আমার সমিতি", admin: "পরিচালক", members: [], extra: []
+    };
+
+    const monthNames = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+
+    function login() {
+        if(document.getElementById("pass").value === "604272") {
+            document.getElementById("login-screen").classList.add("hidden");
+            document.getElementById("main-app").classList.remove("hidden");
+            render();
+        } else { alert("ভুল পিন!"); }
+    }
+
+    function saveSettings() {
+        db.name = document.getElementById("input-somiti-name").value || db.name;
+        db.admin = document.getElementById("input-admin-name").value || db.admin;
+        save(); render(); closeModal('settings-modal');
+    }
+
+    function render() {
+        const year = document.getElementById("global-year").value;
+        const search = document.getElementById("search-input").value.toLowerCase();
+        
+        document.getElementById("display-name").innerText = db.name;
+        document.getElementById("display-admin").innerText = db.admin;
+
+        let totalInc = 0, totalExp = 0, totalDue = 0;
+
+        db.extra.forEach(e => {
+            if(e.year === year) {
+                if(e.type === 'আয়') totalInc += e.amt; else totalExp += e.amt;
+            }
+        });
+
+        const list = document.getElementById("member-list");
+        list.innerHTML = "";
+
+        db.members.forEach(m => {
+            const yearlyPaid = m.payments.filter(p => p.year === year && p.type === 'kišti').reduce((s, p) => s + p.amt, 0);
+            const extraPaid = m.payments.filter(p => p.year === year && p.type === 'extra').reduce((s, p) => s + p.amt, 0);
+            const target = (m.target || 2000) * 12;
+            const due = Math.max(0, target - yearlyPaid);
+            
+            totalInc += (yearlyPaid + extraPaid);
+            totalDue += due;
+
+            if(m.name.toLowerCase().includes(search) || m.id.includes(search)) {
+                list.innerHTML += `
+                    <div onclick="showProfile('${m.id}')" class="glass p-4 rounded-2xl cursor-pointer border border-transparent hover:border-blue-500/30 transition flex justify-between items-center">
+                        <div><h4 class="font-bold text-blue-100">${m.name}</h4><p class="text-[9px] text-gray-500">ID: ${m.id}</p></div>
+                        <div class="text-right">
+                            <p class="text-[10px] font-bold text-green-400">৳${yearlyPaid + extraPaid}</p>
+                            <p class="text-[8px] font-bold ${due > 0 ? 'text-red-500' : 'text-blue-400'}">${due > 0 ? 'বকেয়া: ৳'+due : 'Paid'}</p>
+                        </div>
+                    </div>`;
+            }
+        });
+
+        document.getElementById("stat-inc").innerText = "৳ " + totalInc;
+        document.getElementById("stat-exp").innerText = "৳ " + totalExp;
+        document.getElementById("stat-net").innerText = "৳ " + (totalInc - totalExp);
+        document.getElementById("stat-due").innerText = "৳ " + totalDue;
+    }
+
+    function showProfile(id) {
+        const year = document.getElementById("global-year").value;
+        const m = db.members.find(u => u.id === id);
+        const yearlyPaid = m.payments.filter(p => p.year === year && p.type === 'kišti').reduce((s, p) => s + p.amt, 0);
+        const extraPaid = m.payments.filter(p => p.year === year && p.type === 'extra').reduce((s, p) => s + p.amt, 0);
+        
+        const area = document.getElementById("profile-area");
+        area.innerHTML = `
+            <div class="flex flex-col md:flex-row justify-between items-start gap-4 mb-8">
+                <div><h2 class="text-3xl font-black text-blue-400">${m.name}</h2><p class="text-xs text-gray-500">আইডি: ${m.id} | ${m.home}</p></div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="openPaymentModal('${m.id}', 'kišti')" class="bg-blue-600 px-4 py-2 rounded-xl font-bold text-[10px]">কিস্তি জমা</button>
+                    <button onclick="openPaymentModal('${m.id}', 'extra')" class="bg-purple-600 px-4 py-2 rounded-xl font-bold text-[10px]">এককালীন চাঁদা</button>
+                    <button onclick="deleteMember('${m.id}')" class="bg-red-500/10 text-red-500 p-2 rounded-xl text-xs"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-4 mb-8">
+                <div class="bg-green-600/10 p-4 rounded-3xl border border-green-500/20 text-center"><p class="text-[9px] text-green-500 font-bold uppercase mb-1">মোট কিস্তি</p><p class="text-xl font-black">৳${yearlyPaid}</p></div>
+                <div class="bg-purple-600/10 p-4 rounded-3xl border border-purple-500/20 text-center"><p class="text-[9px] text-purple-500 font-bold uppercase mb-1">এককালীন</p><p class="text-xl font-black">৳${extraPaid}</p></div>
+                <div class="bg-white/5 p-4 rounded-3xl border border-white/5 text-center"><p class="text-[9px] text-gray-400 font-bold uppercase mb-1">টার্গেট</p><p class="text-xl font-black italic">৳${m.target}</p></div>
+            </div>
+
+            <h4 class="font-bold text-sm mb-4 text-blue-400 italic">কিস্তির হিসাব (${year}):</h4>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-8">
+                ${monthNames.map(month => {
+                    const pay = m.payments.find(p => p.month === month && p.year === year && p.type === 'kišti');
+                    return `
+                    <div class="glass p-2 rounded-xl border ${pay ? 'border-green-500/30' : 'border-white/5 opacity-40'} text-center group relative">
+                        <p class="text-[9px] font-bold text-gray-500">${month}</p>
+                        <p class="text-xs font-black ${pay ? 'text-green-400' : 'text-gray-700'}">${pay ? '৳'+pay.amt : 'বকেয়া'}</p>
+                        ${pay ? `<button onclick="downloadReceipt('${id}', '${pay.month}', 'kišti')" class="absolute inset-0 bg-blue-600/90 text-white text-[8px] font-bold rounded-xl opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1"><i class="fas fa-download"></i> রিসিট</button>` : ''}
+                    </div>`;
+                }).join('')}
+            </div>
+
+            <h4 class="font-bold text-sm mb-4 text-purple-400 italic">এককালীন জমার ইতিহাস:</h4>
+            <div class="space-y-2">
+                ${m.payments.filter(p => p.year === year && p.type === 'extra').map(p => `
+                    <div class="flex justify-between bg-purple-600/5 p-3 rounded-xl border border-purple-500/10 group">
+                        <div><p class="text-xs font-bold text-purple-300">${p.reason || 'এককালীন চাঁদা'}</p><p class="text-[8px] text-gray-500">${p.date}</p></div>
+                        <div class="flex items-center gap-3">
+                            <p class="font-black text-purple-400 text-sm">৳${p.amt}</p>
+                            <button onclick="downloadReceipt('${id}', '${p.reason}', 'extra')" class="text-[10px] text-gray-400 hover:text-white opacity-0 group-hover:opacity-100"><i class="fas fa-download"></i></button>
+                        </div>
+                    </div>
+                `).join('') || '<p class="text-[10px] text-gray-600">কোন এককালীন চাঁদা নেই</p>'}
+            </div>`;
+    }
+
+    function openPaymentModal(id, type) {
+        document.getElementById("pay-mid").value = id;
+        document.getElementById("pay-type").value = type;
+        if(type === 'kišti') {
+            document.getElementById("pay-title").innerText = "কিস্তি জমা নিন";
+            document.getElementById("month-select-area").classList.remove("hidden");
+            document.getElementById("one-time-reason").classList.add("hidden");
+            document.getElementById("pay-amt").value = db.members.find(m => m.id === id).target;
+        } else {
+            document.getElementById("pay-title").innerText = "এককালীন চাঁদা নিন";
+            document.getElementById("month-select-area").classList.add("hidden");
+            document.getElementById("one-time-reason").classList.remove("hidden");
+            document.getElementById("pay-amt").value = "";
+        }
+        showModal('payment-modal');
+    }
+
+    function confirmPayment() {
+        const id = document.getElementById("pay-mid").value;
+        const type = document.getElementById("pay-type").value;
+        const amt = Number(document.getElementById("pay-amt").value);
+        const year = document.getElementById("global-year").value;
+        if(!amt) return alert("পরিমাণ লিখুন");
+        const m = db.members.find(u => u.id === id);
+        let paymentData = { type, amt, year, date: new Date().toLocaleDateString('bn-BD') };
+        if(type === 'kišti') {
+            paymentData.month = document.getElementById("pay-month").value;
+        } else {
+            paymentData.reason = document.getElementById("pay-reason").value || "এককালীন চাঁদা";
+        }
+        m.payments.push(paymentData);
+        save(); closeModal('payment-modal'); render(); showProfile(id);
+        
+        // অটো রিসিট ডাউনলোড করার অপশন বা কনফার্মেশন
+        if(confirm("জমা সফল! রিসিট ডাউনলোড করবেন?")) {
+            downloadReceipt(id, (type === 'kišti' ? paymentData.month : paymentData.reason), type);
+        }
+    }
+
+    // --- রিসিট ডাউনলোড ফাংশন ---
+    function downloadReceipt(mid, note, type) {
+        const m = db.members.find(u => u.id === mid);
+        const p = m.payments.find(x => (type === 'kišti' ? x.month === note : x.reason === note) && x.type === type);
+        
+        // রিসিটে ডেটা বসানো
+        document.getElementById("r-somiti").innerText = db.name;
+        document.getElementById("r-id").innerText = "#" + Math.floor(Math.random()*10000);
+        document.getElementById("r-name").innerText = m.name;
+        document.getElementById("r-mid").innerText = m.id;
+        document.getElementById("r-type").innerText = (type === 'kišti' ? 'মাসিক কিস্তি' : 'এককালীন চাঁদা');
+        document.getElementById("r-note").innerText = note;
+        document.getElementById("r-amt").innerText = p.amt;
+        document.getElementById("r-date").innerText = p.date;
+        document.getElementById("r-admin").innerText = db.admin;
+
+        // ইমেজ তৈরি এবং ডাউনলোড
+        const receiptDiv = document.getElementById("receipt-temp");
+        html2canvas(receiptDiv, { scale: 2 }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = `${db.name}_রিসিট_${m.name}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        });
+    }
+
+    function exportYearlyExcel() {
+        const year = document.getElementById("global-year").value;
+        const excelData = db.members.map(m => {
+            let row = { "ইউনিক আইডি": m.id, "সদস্যের নাম": m.name, "ঠিকানা": m.home };
+            let rowTotalKisti = 0;
+            monthNames.forEach(month => {
+                const pay = m.payments.find(p => p.month === month && p.year === year && p.type === 'kišti');
+                row[month] = pay ? pay.amt : 0;
+                rowTotalKisti += pay ? pay.amt : 0;
+            });
+            const extraTotal = m.payments.filter(p => p.year === year && p.type === 'extra').reduce((s,p)=>s+p.amt, 0);
+            row["মোট কিস্তি"] = rowTotalKisti;
+            row["এককালীন চাঁদা"] = extraTotal;
+            row["সর্বমোট"] = rowTotalKisti + extraTotal;
+            row["বকেয়া কিস্তি"] = Math.max(0, (m.target * 12) - rowTotalKisti);
+            return row;
+        });
+        const ws = XLSX.utils.json_to_sheet(excelData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, `রিপোর্ট ${year}`);
+        XLSX.writeFile(wb, `${db.name}_রিপোর্ট_${year}.xlsx`);
+    }
+
+    function saveMember() {
+        const name = document.getElementById("m-name").value;
+        if(!name) return;
+        db.members.push({
+            id: "M-" + Math.floor(1000 + Math.random() * 9000),
+            name, home: document.getElementById("m-home").value,
+            target: Number(document.getElementById("m-target").value), payments: []
+        });
+        save(); render(); closeModal('member-modal');
+        document.getElementById("m-name").value = "";
+    }
+
+    function addExtraTransaction() {
+        const type = document.getElementById("e-type").value;
+        const source = document.getElementById("e-source").value;
+        const amt = Number(document.getElementById("e-amt").value);
+        if(!amt || !source) return;
+        db.extra.push({
+            type, source, amt, year: document.getElementById("global-year").value,
+            date: new Date().toLocaleDateString('bn-BD')
+        });
+        save(); render(); closeModal('income-modal');
+    }
+
+    function deleteMember(id) {
+        if(confirm("সদস্যের সব তথ্য মুছে যাবে। নিশ্চিত?")) {
+            db.members = db.members.filter(m => m.id !== id);
+            save(); render(); document.getElementById("profile-area").innerHTML = "";
+        }
+    }
+
+    function save() { localStorage.setItem("jubayer_v19", JSON.stringify(db)); }
+    function showModal(id) { document.getElementById(id).classList.replace("hidden", "flex"); }
+    function closeModal(id) { document.getElementById(id).classList.replace("flex", "hidden"); }
+</script>
+</body>
+</html>
